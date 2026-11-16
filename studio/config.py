@@ -90,6 +90,12 @@ ACCOUNTS = env("PEAKCUT_ACCOUNTS", "0") == "1"
 # them at your own pages in a fork.
 REPO_URL = env("PEAKCUT_REPO_URL", "https://github.com/ahmadtahir1399/peaksnip").strip()   # GitHub links on the pages
 FOLLOW_URL = env("PEAKCUT_FOLLOW_URL", "").strip()      # shows a Follow button in the dashboard when set
+# YouTube refuses downloads from many server addresses ("sign in to confirm you're not a bot"). Either of these
+# gets YouTube links through; both are used for YouTube only (see DEPLOY.md):
+#   a cookies.txt exported from a browser that is signed in to YouTube (with Docker: put it at secrets/youtube-cookies.txt)
+#   a proxy for YouTube's traffic, e.g. http://user:pass@host:port or socks5://host:port
+YT_COOKIES_FILE = env("PEAKCUT_YT_COOKIES_FILE") or "/secrets/youtube-cookies.txt"
+YT_PROXY = env("PEAKCUT_YT_PROXY", "").strip()
 
 # ---------------------------------------------------------------- limits (per user, and for the whole server)
 # Your own Peaksnip has no limits unless you set them: 0 (the default) means "none" for every limit below. The

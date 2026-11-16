@@ -90,9 +90,16 @@ Without SMTP on an HTTPS site, no reset emails can be sent.
   streams are recorded at once. Raise them only as far as the CPU allows.
 - **One server only**: jobs and live recordings run inside the app process. Do not start a second copy of the app
   against the same data.
-- **YouTube downloads from data centres** are sometimes refused by YouTube ("confirm you're not a bot"). If links
+- **YouTube downloads from data centres** are often refused by YouTube ("confirm you're not a bot"). If links
   fail on the server but work at home, the server's address is the cause. Peaksnip then pauses YouTube links for a
-  few minutes and says so; uploads and Twitch or Kick links keep working.
+  few minutes and says so; uploads and Twitch or Kick links keep working. Two ways through, usable together:
+  - **Cookies.** In a private browser window, sign in to YouTube (a spare Google account is wiser than your main
+    one), open any video, export the cookies for youtube.com as `cookies.txt` (for example with the "Get
+    cookies.txt LOCALLY" extension), then close that window without signing out. Save the file as
+    `secrets/youtube-cookies.txt` next to `docker-compose.yml`. Peaksnip picks it up by itself, with no restart.
+    YouTube ends these sessions now and then; export a fresh file when links start failing again.
+  - **A proxy.** `PEAKCUT_YT_PROXY=http://user:pass@host:port` (or `socks5://...`) in `.env`, then
+    `docker compose up -d`. Only YouTube's traffic goes through it. A residential proxy works best.
 - **Updates**: `git pull && docker compose up -d --build`. A restart pauses videos in progress (they pick up
   where they stopped) and live recordings (clips already found are finished from the saved stream).
 - **Open sign-up**: anyone who can reach the site can make an account and use your AI key. On a public address,

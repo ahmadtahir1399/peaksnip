@@ -95,12 +95,37 @@ class _Quiet:
     def error(self, m): pass
 
 
-def _ydl(opts):
+def youtube_opts(url: str) -> dict:
+    """What lets YouTube links through on a server YouTube refuses: the cookies of a signed-in browser
+    (PEAKCUT_YT_COOKIES_FILE) and/or a proxy (PEAKCUT_YT_PROXY). Only ever used for YouTube links.
+    yt-dlp writes refreshed cookies back to the file it is given, so it works on its own copy in the data folder;
+    a newer file put in place of the original is picked up by itself."""
+    if not is_youtube(url):
+        return {}
+    o = {}
+    src = Path(config.YT_COOKIES_FILE) if config.YT_COOKIES_FILE else None
+    try:
+        if src and src.is_file():
+            work, stamp = config.DATA_DIR / "youtube-cookies.txt", config.DATA_DIR / "youtube-cookies.from"
+            seen = str(src.stat().st_mtime_ns)
+            if not work.exists() or not stamp.exists() or stamp.read_text().strip() != seen:
+                import shutil
+                shutil.copyfile(src, work)
+                stamp.write_text(seen)
+            o["cookiefile"] = str(work)
+    except OSError:
+        pass
+    if config.YT_PROXY:
+        o["proxy"] = config.YT_PROXY
+    return o
+
+
+def _ydl(opts, url=""):
     import yt_dlp
     # a channel or playlist link is answered as "a list" straight away, never walked video by video
     return yt_dlp.YoutubeDL({"noplaylist": True, "quiet": True, "no_warnings": True, "logger": _Quiet(),
                              "extract_flat": "in_playlist", "playlistend": 1, "socket_timeout": 20,
-                             "concurrent_fragment_downloads": 4, **opts})
+                             "concurrent_fragment_downloads": 4, **youtube_opts(url), **opts})
 
 
 def _video_format(height):
@@ -117,7 +142,7 @@ def _biggest(job_dir: Path, stem: str) -> Path:
 
 def info(url: str) -> dict:
     """Title, channel and length, without downloading anything."""
-    with _youtube_guard(url), _ydl({}) as ydl:
+    with _youtube_guard(url), _ydl({}, url) as ydl:
         i = ydl.extract_info(url, download=False)
     return {"title": i.get("title") or "", "uploader": i.get("uploader") or i.get("channel") or "",
             "duration": float(i.get("duration") or 0), "is_live": bool(i.get("is_live")),
@@ -130,7 +155,7 @@ def youtube_words(url: str):
     if not is_youtube(url):
         return None
     import json
-    with _youtube_guard(url), _ydl({}) as ydl:
+    with _youtube_guard(url), _ydl({}, url) as ydl:
         i = ydl.extract_info(url, download=False)
         auto = i.get("automatic_captions") or {}
         key = next((k for k in auto if k.endswith("-orig")), None)
@@ -149,7 +174,7 @@ def youtube_english_words(url: str):
     if not is_youtube(url):
         return None
     import json
-    with _youtube_guard(url), _ydl({}) as ydl:
+    with _youtube_guard(url), _ydl({}, url) as ydl:
         i = ydl.extract_info(url, download=False)
         tracks = []
         for group in (i.get("subtitles") or {}, i.get("automatic_captions") or {}):
@@ -250,7 +275,7 @@ def download_audio(url: str, job_dir: Path, on_progress=None) -> Path:
             on_progress(d.get("downloaded_bytes", 0) / total)
 
     with _youtube_guard(url), _ydl({"format": "ba[ext=m4a]/ba/worst", "outtmpl": str(job_dir / "audio_src.%(ext)s"),
-               "progress_hooks": [hook]}) as ydl:
+               "progress_hooks": [hook]}, url) as ydl:
         ydl.download([url])
     return _biggest(job_dir, "audio_src")
 
@@ -258,7 +283,7 @@ def download_audio(url: str, job_dir: Path, on_progress=None) -> Path:
 def download(url: str, job_dir: Path, height=720) -> Path:
     """The whole video. Used for shorter videos, where this is quicker than fetching pieces."""
     with _youtube_guard(url), _ydl({"format": _video_format(height), "merge_output_format": "mp4",
-                                    "outtmpl": str(job_dir / "source.%(ext)s")}) as ydl:
+                                    "outtmpl": str(job_dir / "source.%(ext)s")}, url) as ydl:
         ydl.download([url])
     return _biggest(job_dir, "source")
 
@@ -269,7 +294,7 @@ def download_section(url: str, out_dir: Path, stem: str, start: float, end: floa
     out_dir.mkdir(parents=True, exist_ok=True)
     with _youtube_guard(url), _ydl({"format": _video_format(height), "merge_output_format": "mp4",
                "outtmpl": str(out_dir / (stem + ".%(ext)s")),
-               "download_ranges": download_range_func(None, [(max(0.0, start), end)])}) as ydl:
+               "download_ranges": download_range_func(None, [(max(0.0, start), end)])}, url) as ydl:
         ydl.download([url])
     return _biggest(out_dir, stem)
 

@@ -190,8 +190,9 @@ def _ydl_info(url: str) -> dict:
     """Live details from yt-dlp without downloading anything (no formats are fetched)."""
     import yt_dlp
     from .live import _Quiet
+    from .media import youtube_opts
     with yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True, "skip_download": True, "noplaylist": True,
-                           "logger": _Quiet(), "socket_timeout": 10}) as y:
+                           "logger": _Quiet(), "socket_timeout": 10, **youtube_opts(url)}) as y:
         return y.extract_info(url, download=False) or {}
 
 
