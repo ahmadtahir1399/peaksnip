@@ -29,5 +29,5 @@ venv/
 
 # ---- tool caches
 .mypy_cache/
-config.bat
 node_modules
+.env*
